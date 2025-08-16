@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>iGOTPOOP Call Logger</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background: #f9f9f9; }
+    .container { max-width: 900px; margin: auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    h2 { text-align: center; margin-bottom: 20px; }
+    label { font-weight: bold; display: block; margin-top: 10px; }
+    input, select, textarea, button { width: 100%; padding: 10px; margin-top: 5px; border-radius: 8px; border: 1px solid #ccc; box-sizing: border-box; }
+    button { margin-top: 20px; background: #007bff; color: white; font-size: 16px; cursor: pointer; border: none; }
+    button:hover { background: #0056b3; }
+    table { width: 100%; margin-top: 30px; border-collapse: collapse; }
+    table, th, td { border: 1px solid #ccc; }
+    th, td { padding: 8px; text-align: left; }
+    th { background: #eee; cursor: pointer; }
+    #searchBox, #filterType { margin: 10px 0; padding: 10px; width: 100%; border-radius: 8px; border: 1px solid #ccc; }
+    .options-checkbox { margin-right: 5px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>iGOTPOOP Call Logger</h2>
+
+    <input type="text" id="searchBox" placeholder="Search calls..." onkeyup="searchCalls()">
+    <select id="filterType" onchange="filterByType()">
+      <option value="All">All Call Types</option>
+      <option value="PT">PT</option>
+      <option value="Dumpster">Dumpster</option>
+      <option value="CONEX">CONEX</option>
+      <option value="Trenchless">Trenchless</option>
+      <option value="Potable Water">Potable Water</option>
+      <option value="Pumping">Pumping</option>
+    </select>
+
+    <form id="callForm">
+      <label>Caller Name</label><input type="text" id="callerName" required>
+      <label>Caller Number</label><input type="text" id="callerNumber" required>
+      <label>Type of Call</label>
+      <select id="callType" required onchange="showFields()">
+        <option value="">-- Select --</option>
+        <option value="PT">PT</option>
+        <option value="Dumpster">Dumpster</option>
+        <option value="CONEX">CONEX</option>
+        <option value="Trenchless">Trenchless</option>
+        <option value="Potable Water">Potable Water</option>
+        <option value="Pumping">Pumping</option>
+      </select>
+
+      <div id="extraFields"></div>
+
+      <fieldset style="margin-top:15px;">
+        <legend>Options</legend>
+        <label><input type="checkbox" id="optTextRegion"> Text Region Manager/Group</label>
+        <label><input type="checkbox" id="optSendDocu"> Send DocuSign</label>
+        <label><input type="checkbox" id="optBilling"> Set up Billing</label>
+        <label><input type="checkbox" id="optAttachDocu"> Attach DocuSign</label>
+        <label><input type="checkbox" id="optFollowup"> Follow Up</label>
+      </fieldset>
+
+      <button type="submit">Save Call</button>
+    </form>
+
+    <button onclick="exportCSV()" style="margin-top:20px; background:#28a745;">Export CSV</button>
+
+    <table id="callLog">
+      <thead>
+        <tr>
+          <th onclick="sortTable(0)">Date/Time</th>
+          <th onclick="sortTable(1)">Caller Name</th>
+          <th onclick="sortTable(2)">Caller Number</th>
+          <th onclick="sortTable(3)">Type</th>
+          <th>Details</th>
+          <th>Text Region</th>
+          <th>Send DocuSign</th>
+          <th>Billing</th>
+          <th>Attach DocuSign</th>
+          <th>Follow Up</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <script>
+    function showFields() {
+      const type = document.getElementById('callType').value;
+      const extra = document.getElementById('extraFields');
+      extra.innerHTML = '';
+      if (type === 'PT') {
+        extra.innerHTML = `<label>Site Contact</label><input type="text" id="siteContact"><label>Site Address/Name</label><input type="text" id="siteAddress"><label>Notes</label><textarea id="notes"></textarea>`;
+      } else if (type === 'Dumpster') {
+        extra.innerHTML = `<label>Site Contact</label><input type="text" id="siteContact"><label>Site Address/Name</label><input type="text" id="siteAddress"><label>Dumpster Number</label><input type="text" id="dumpsterNumber"><label>Dumpster Size</label><input type="text" id="dumpsterSize"><label>Notes</label><textarea id="notes"></textarea>`;
+      } else if (type === 'CONEX') {
+        extra.innerHTML = `<label>Site Contact</label><input type="text" id="siteContact"><label>Site Address/Name</label><input type="text" id="siteAddress"><label>Notes</label><textarea id="notes"></textarea>`;
+      } else if (type === 'Trenchless') {
+        extra.innerHTML = `<label>Address</label><input type="text" id="siteAddress"><label>Notes</label><textarea id="notes"></textarea>`;
+      } else if (type === 'Potable Water') {
+        extra.innerHTML = `<label>Site Contact</label><input type="text" id="siteContact"><label>Site Address/Name</label><input type="text" id="siteAddress"><label>How Much Water</label><input type="text" id="waterAmount"><label>Notes</label><textarea id="notes"></textarea>`;
+      } else if (type === 'Pumping') {
+        extra.innerHTML = `<label>Address</label><input type="text" id="siteAddress"><label>Site Contact</label><input type="text" id="siteContact"><label>Notes</label><textarea id="notes"></textarea>`;
+      }
+    }
+
+    function saveToStorage() {
+      const rows = document.querySelectorAll('#callLog tbody tr');
+      let calls = [];
+      rows.forEach(row => {
+        const cells = row.querySelectorAll('td');
+        calls.push({
+          date: cells[0].innerText,
+          name: cells[1].innerText,
+          number: cells[2].innerText,
+          type: cells[3].innerText,
+          details: cells[4].innerText,
+          textRegion: cells[5].querySelector('input').checked,
+          sendDocu: cells[6].querySelector('input').checked,
+          billing: cells[7].querySelector('input').checked,
+          attachDocu: cells[8].querySelector('input').checked,
+          followUp: cells[9].querySelector('input').checked
+        });
+      });
+      localStorage.setItem('calls', JSON.stringify(calls));
+    }
+
+    function loadFromStorage() {
+      const stored = localStorage.getItem('calls');
+      if (stored) {
+        const calls = JSON.parse(stored);
+        const table = document.querySelector('#callLog tbody');
+        table.innerHTML = '';
+        calls.forEach(call => {
+          const row = table.insertRow();
+          row.insertCell(0).innerText = call.date;
+          row.insertCell(1).innerText = call.name;
+          row.insertCell(2).innerText = call.number;
+          row.insertCell(3).innerText = call.type;
+          row.insertCell(4).innerText = call.details;
+          row.insertCell(5).innerHTML = `<input type='checkbox' class='options-checkbox' ${call.textRegion ? 'checked' : ''} onchange='saveToStorage()'>`;
+          row.insertCell(6).innerHTML = `<input type='checkbox' class='options-checkbox' ${call.sendDocu ? 'checked' : ''} onchange='saveToStorage()'>`;
+          row.insertCell(7).innerHTML = `<input type='checkbox' class='options-checkbox' ${call.billing ? 'checked' : ''} onchange='saveToStorage()'>`;
+          row.insertCell(8).innerHTML = `<input type='checkbox' class='options-checkbox' ${call.attachDocu ? 'checked' : ''} onchange='saveToStorage()'>`;
+          row.insertCell(9).innerHTML = `<input type='checkbox' class='options-checkbox' ${call.followUp ? 'checked' : ''} onchange='saveToStorage()'>`;
+        });
+      }
+    }
+
+    document.getElementById('callForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+      const name = document.getElementById('callerName').value;
+      const number = document.getElementById('callerNumber').value;
+      const type = document.getElementById('callType').value;
+
+      let details = '';
+      if (type === 'PT') {
+        details = `Contact: ${document.getElementById('siteContact').value}, Address: ${document.getElementById('siteAddress').value}, Notes: ${document.getElementById('notes').value}`;
+      } else if (type === 'Dumpster') {
+        details = `Contact: ${document.getElementById('siteContact').value}, Address: ${document.getElementById('siteAddress').value}, #${document.getElementById('dumpsterNumber').value}, Size: ${document.getElementById('dumpsterSize').value}, Notes: ${document.getElementById('notes').value}`;
+      } else if (type === 'CONEX') {
+        details = `Contact: ${document.getElementById('siteContact').value}, Address: ${document.getElementById('siteAddress').value}, Notes: ${document.getElementById('notes').value}`;
+      } else if (type === 'Trenchless') {
+        details = `Address: ${document.getElementById('siteAddress').value}, Notes: ${document.getElementById('notes').value}`;
+      } else if (type === 'Potable Water') {
+        details = `Contact: ${document.getElementById('siteContact').value}, Address: ${document.getElementById('siteAddress').value}, Water: ${document.getElementById('waterAmount').value}, Notes: ${document.getElementById('notes').value}`;
+      } else if (type === 'Pumping') {
+        details = `Address: ${document.getElementById('siteAddress').value}, Contact: ${document.getElementById('siteContact').value}, Notes: ${document.getElementById('notes').value}`;
+      }
+
+      const table = document.querySelector('#callLog tbody');
+      const row = table.insertRow();
+      row.insertCell(0).innerText = dateStr;
+      row.insertCell(1).innerText = name;
+      row.insertCell(2).innerText = number;
+      row.insertCell(3).innerText = type;
+      row.insertCell(4).innerText = details;
+      row.insertCell(5).innerHTML = `<input type='checkbox' class='options-checkbox' onchange='saveToStorage()'>`;
+      row.insertCell(6).innerHTML = `<input type='checkbox' class='options-checkbox' onchange='saveToStorage()'>`;
+      row.insertCell(7).innerHTML = `<input type='checkbox' class='options-checkbox' onchange='saveToStorage()'>`;
+      row.insertCell(8).innerHTML = `<input type='checkbox' class='options-checkbox' onchange='saveToStorage()'>`;
+      row.insertCell(9).innerHTML = `<input type='checkbox' class='options-checkbox' onchange='saveToStorage()'>`;
+
+      saveToStorage();
+      document.getElementById('callForm').reset();
+      document.getElementById('extraFields').innerHTML = '';
+    });
+
+    function searchCalls() {
+      const filter = document.getElementById('searchBox').value.toLowerCase();
+      const rows = document.querySelectorAll('#callLog tbody tr');
+      rows.forEach(row => { row.style.display = row.innerText.toLowerCase().includes(filter) ? '' : 'none'; });
+    }
+
+    function filterByType() {
+      const type = document.getElementById('filterType').value;
+      const rows = document.querySelectorAll('#callLog tbody tr');
+      rows.forEach(row => {
+        row.style.display = (type === 'All' || row.cells[3].innerText === type) ? '' : 'none';
+      });
+    }
+
+    function exportCSV() {
+      const rows = document.querySelectorAll('#callLog tbody tr');
+      let csv = 'Date/Time,Caller Name,Caller Number,Type,Details,Text Region,Send DocuSign,Billing,Attach DocuSign,Follow Up\n';
+      rows.forEach(row => {
+        const cells = row.querySelectorAll('td');
+        const line = [];
+        for (let i = 0; i < cells.length; i++) {
+          if (i >= 5) { line.push(cells[i].querySelector('input').checked ? 'Yes' : 'No'); }
+          else { line.push('"' + cells[i].innerText.replace(/"/g,'""') + '"'); }
+        }
+        csv += line.join(',') + '\n';
+      });
+      const blob = new Blob([csv], {type: 'text/csv'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'call_logs.csv';
+      a.click();
+    }
+
+    function sortTable(n) {
+      const table = document.getElementById('callLog');
+      let switching = true;
+      let dir = 'desc';
+      while(switching) {
+        switching = false;
+        const rows = table.rows;
+        for(let i=1;i<rows.length-1;i++){
+          let shouldSwitch = false;
+          const x = rows[i].cells[n].innerText.toLowerCase();
+          const y = rows[i+1].cells[n].innerText.toLowerCase();
+          if((dir==='asc' && x>y)||(dir==='desc' && x<y)){shouldSwitch=true;break;}
+        }
+        if(shouldSwitch){rows[i].parentNode.insertBefore(rows[i+1],rows[i]);switching=true;}
+        else if(dir==='desc'){dir='asc';switching=true;}
+      }
+    }
+
+    window.onload = loadFromStorage;
+  </script>
+</body>
+</html>
